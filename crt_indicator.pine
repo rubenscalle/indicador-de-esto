@@ -1,0 +1,34 @@
+//@version=6
+indicator("CRT barrido y cierre", overlay = true, max_lines_count = 500, max_labels_count = 500)
+
+minRR  = input.float(0.0, "R mínimo hasta el objetivo", minval = 0, step = 0.5)
+largo  = input.int(3, "Longitud de las líneas (velas)", minval = 1)
+
+c1H = high[1]
+c1L = low[1]
+c1C = close[1]
+
+// Alcista: C2 barre solo el mínimo de C1 y cierra sobre el cierre de C1, dentro del rango
+alcistaBase = low < c1L and high <= c1H and close > c1C and close < c1H and close > c1L
+// Bajista: el espejo
+bajistaBase = high > c1H and low >= c1L and close < c1C and close > c1L and close < c1H
+
+rrAlc = alcistaBase ? (c1H - close) / (close - low) : na
+rrBaj = bajistaBase ? (close - c1L) / (high - close) : na
+
+alcista = barstate.isconfirmed and alcistaBase and rrAlc >= minRR
+bajista = barstate.isconfirmed and bajistaBase and rrBaj >= minRR
+
+plotshape(alcista, "CRT alcista", shape.triangleup, location.belowbar, color.blue, size = size.small)
+plotshape(bajista, "CRT bajista", shape.triangledown, location.abovebar, color.red, size = size.small)
+
+if alcista or bajista
+    line.new(bar_index - 1, c1H, bar_index + largo, c1H, color = color.gray)
+    line.new(bar_index - 1, c1L, bar_index + largo, c1L, color = color.gray)
+    stopNivel = alcista ? low : high
+    line.new(bar_index, stopNivel, bar_index + largo, stopNivel, color = color.red, style = line.style_dashed)
+    rr = alcista ? rrAlc : rrBaj
+    label.new(bar_index + largo, alcista ? c1H : c1L, str.tostring(rr, "#.##") + "R", style = label.style_label_left, color = color.new(color.gray, 80), textcolor = chart.fg_color)
+
+alertcondition(alcista, "CRT alcista", "CRT alcista en {{ticker}} {{interval}}")
+alertcondition(bajista, "CRT bajista", "CRT bajista en {{ticker}} {{interval}}")
